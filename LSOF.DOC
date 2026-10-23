@@ -1,0 +1,662 @@
+===============================================================================
+
+                            L S O F   for Windows
+
+                                Version 1.0.0
+
+                     List Open Files, Pipes and Network Ports
+
+                               A Free Utility
+
+          (C)opyright 2026 by Robert Wolfe & Lone Wolfe Software.
+
+===============================================================================
+
+
+TABLE OF CONTENTS
+-----------------
+
+   1. Introduction
+   2. Requirements
+   3. Installation
+   4. Building From Source
+   5. Quick Start
+   6. Command Line Syntax
+   7. Options Reference
+   8. Selection Rules
+   9. Output Format
+  10. Field Output (-F)
+  11. Examples
+  12. Exit Codes and Messages
+  13. Differences From Unix lsof
+  14. Technical Notes
+  15. Troubleshooting
+  16. Files In This Package
+  17. Revision History
+  18. Author
+
+
+-------------------------------------------------------------------------------
+ 1. INTRODUCTION
+-------------------------------------------------------------------------------
+
+LSOF for Windows is a console work-alike of the classic Unix "lsof" (LiSt
+Open Files) command. For every running process it reports:
+
+   * the current working directory                        (FD = cwd)
+   * the program image the process was started from       (FD = txt)
+   * every DLL / module loaded into the process           (FD = mem)
+   * every open file, directory, pipe and device handle   (FD = handle)
+   * every TCP and UDP endpoint, IPv4 and IPv6            (FD = sock)
+
+Typical questions it answers:
+
+   - "The file is in use by another process" -- WHICH process?
+   - What program is listening on port 80 / 443 / 3389?
+   - What files does this program have open right now?
+   - What is open anywhere under this folder, so I can delete it?
+   - Which connections does this process have to the outside world?
+
+The command-line options follow Unix lsof as closely as Windows allows, so
+anyone who already knows lsof can use it straight away.
+
+LSOF for Windows is a FREE utility. There is no charge to use it.
+
+
+-------------------------------------------------------------------------------
+ 2. REQUIREMENTS
+-------------------------------------------------------------------------------
+
+   * Windows 10, Windows 11, or Windows Server 2016 or later, 64-bit (x64).
+   * The Microsoft .NET 8 Runtime, UNLESS you use the self-contained build
+     (see section 4), which carries its own runtime.
+   * An elevated (Administrator) command prompt is strongly recommended.
+     Without elevation LSOF only sees processes running under your own
+     account, and prints a warning saying so.
+
+
+-------------------------------------------------------------------------------
+ 3. INSTALLATION
+-------------------------------------------------------------------------------
+
+LSOF is a single file, LSOF.EXE. There is no installer and nothing is
+written to the registry.
+
+   1. Copy LSOF.EXE to any folder on your PATH, for example:
+
+         C:\Tools\lsof.exe
+
+   2. Open an Administrator command prompt:
+         Start -> type "cmd" -> right-click -> "Run as administrator"
+
+   3. Type:   lsof -h
+
+To uninstall, delete LSOF.EXE.
+
+
+-------------------------------------------------------------------------------
+ 4. BUILDING FROM SOURCE
+-------------------------------------------------------------------------------
+
+The full C# source is included. You need the .NET 8 SDK.
+
+   build.bat           Builds DIST\LSOF.EXE as a single file that uses the
+                       installed .NET 8 runtime. Small download.
+
+   build.bat self      Builds DIST\LSOF.EXE as a self-contained single file
+                       with the runtime bundled inside (about 65 MB). Runs on
+                       any 64-bit Windows machine with nothing else installed.
+
+During development you can also run it directly:
+
+   dotnet run -- -i :443
+
+The project also opens and builds in Visual Studio 2022 (lsof.csproj).
+
+
+-------------------------------------------------------------------------------
+ 5. QUICK START
+-------------------------------------------------------------------------------
+
+   lsof                         List everything (long!)
+   lsof -i                      List all network connections
+   lsof -i :80                  Who is using port 80?
+   lsof C:\data\report.xlsx     Who has this file open?
+   lsof -p 1234                 What does process 1234 have open?
+   lsof -c notepad              What do the Notepad processes have open?
+   lsof -h                      Help screen
+
+Pipe the output through MORE or FINDSTR when it is long:
+
+   lsof | more
+   lsof | findstr /i ".log"
+
+
+-------------------------------------------------------------------------------
+ 6. COMMAND LINE SYNTAX
+-------------------------------------------------------------------------------
+
+   lsof [-?ahlnoPRtvw] [-c c] [+c w] [-d s] [+d dir] [+D dir] [-F [f]]
+        [-i [i]] [-p s] [-r [t]] [-s p:s] [-S [ms]] [-u s] [--] [names]
+
+   * Options are case sensitive:  -p and -P are different options.
+   * Simple flags may be grouped:  -nP  is the same as  -n -P.
+   * Option values may be attached or separate:
+         -p1234   and   -p 1234          both work
+         -iTCP:80 and   -i TCP:80        both work
+   * A list is separated by commas with no spaces:   -p 100,200,300
+   * A leading caret (^) in a list EXCLUDES that item:   -p ^4
+   * "--" ends the options; everything after it is a file name.
+
+
+-------------------------------------------------------------------------------
+ 7. OPTIONS REFERENCE
+-------------------------------------------------------------------------------
+
+ GENERAL
+ -------
+
+   -?  -h        Show the help screen.
+
+   -v            Show the version and copyright.
+
+   -t            Terse output: print only the process IDs, one per line,
+                 sorted, with no header. Made for use in batch files.
+
+   -w            Suppress warning messages (not-elevated, timeouts, and
+                 missing files).
+
+   -r [t]        Repeat mode. Re-list every t seconds (default 15) until
+                 you press Ctrl+C. Each pass ends with a line of "=======".
+
+
+ PROCESS SELECTION
+ -----------------
+
+   -p s          Select by process ID. s is a comma list.
+                    -p 1234          only PID 1234
+                    -p 1234,5678     PID 1234 or 5678
+                    -p ^4            everything EXCEPT PID 4
+
+   -c c          Select processes whose command name BEGINS with c. Not
+                 case sensitive. The ".exe" is not part of the name.
+                    -c chrome        chrome
+                    -c svc           svchost, and anything else "svc..."
+                 May be given more than once.
+
+   -c /re/       Select processes whose command name matches the regular
+                 expression re. Add an "i" after the closing slash to
+                 ignore case:
+                    -c /^(chrome|msedge)$/i
+
+   -c ^c         Exclude processes whose command name begins with c.
+
+   -u s          Select by user. s is a comma list of account names or
+                 SIDs. A ^ excludes.
+                    -u rob
+                    -u ^SYSTEM,^LOCAL SERVICE   (quote it if it has spaces)
+                    -u S-1-5-18
+
+
+ FILE SELECTION
+ --------------
+
+   names         One or more file or folder names. Lists every process
+                 that has exactly that file or folder open. Relative names
+                 are expanded from the current folder. Named pipes may be
+                 given as \\.\pipe\name.
+
+   +d dir        Lists files open IN the folder dir, and dir itself, but
+                 not in its sub-folders.
+
+   +D dir        Lists files open ANYWHERE under the folder dir, including
+                 all sub-folders. Use this before deleting or renaming a
+                 folder that Windows says is in use.
+
+   -d s          Filter by FD (descriptor) value. s is a comma list of:
+                    cwd   txt   mem   sock   or a handle value in hex.
+                 A ^ excludes. Unlike the other selections, -d is ALWAYS
+                 applied as a filter (see section 8).
+                    -d ^mem          hide the long list of DLLs
+                    -d cwd           show only current directories
+                    -d 1A4           show only handle 0x1A4
+
+
+ NETWORK SELECTION
+ -----------------
+
+   -i [i]        Select network endpoints. With no value, all TCP and UDP
+                 endpoints are listed. The value has the form
+
+                    [46][protocol][@host][:port]
+
+                 where every part is optional:
+
+                    4 or 6       IPv4 only or IPv6 only
+                    protocol     TCP or UDP (any case)
+                    @host        a host name or IP address; IPv6 addresses
+                                 go in brackets: @[::1]. Matches either the
+                                 local or the remote address.
+                    :port        a port number, a service name (http, smtp,
+                                 ...), a range lo-hi, or a comma list of any
+                                 of these. Matches either the local or the
+                                 remote port.
+
+                 Examples:
+                    -i :80            port 80, any protocol
+                    -i TCP            all TCP
+                    -i 6              all IPv6
+                    -i UDP:53         DNS
+                    -i TCP:http,https
+                    -i :1-1024        the "well known" ports
+                    -i @192.168.1.10  anything talking to that address
+                    -i 4TCP@mail.example.com:25
+
+                 -i may be given more than once; an endpoint is listed if
+                 it matches any of them.
+
+   -s p:s        Filter TCP endpoints by connection state. p must be TCP.
+                 s is a comma list of states; ^ excludes.
+                    -sTCP:LISTEN
+                    -sTCP:ESTABLISHED,CLOSE_WAIT
+                    -sTCP:^TIME_WAIT
+                 State names:  CLOSED LISTEN SYN_SENT SYN_RECEIVED
+                    ESTABLISHED FIN_WAIT_1 FIN_WAIT_2 CLOSE_WAIT CLOSING
+                    LAST_ACK TIME_WAIT DELETE_TCB
+                 UDP has no states on Windows and is never filtered by -s.
+                 A plain "-s" with no value is accepted and ignored (the
+                 size is always shown).
+
+   -n            Do not convert IP addresses to host names. Much faster
+                 when there are many remote connections.
+
+   -P            Do not convert port numbers to service names.
+
+
+ OUTPUT CONTROL
+ --------------
+
+   -a            AND the selections together instead of OR (section 8).
+
+   -l            Show the user's SID instead of the account name.
+
+   -R            Add a PPID (parent process ID) column.
+
+   -o            Show the current file OFFSET (as 0t<decimal>) instead of
+                 the file size. The column header becomes OFFSET.
+
+   +c w          Width of the COMMAND column. Default 15. 0 means never
+                 truncate.
+
+   -F [f]        Field output for programs and scripts. See section 10.
+
+   -S [ms]       Timeout in milliseconds for looking up the name of one
+                 handle. Default 250, minimum 10. See section 14.
+
+
+-------------------------------------------------------------------------------
+ 8. SELECTION RULES
+-------------------------------------------------------------------------------
+
+LSOF uses the same rules as Unix lsof:
+
+   * With no selection options at all, EVERYTHING is listed.
+
+   * Selections of different kinds (-p, -c, -u, -i, and file names / +d /
+     +D) are combined with OR. A line is shown if it matches ANY of them:
+
+        lsof -p 1234 -i          everything PID 1234 has open,
+                                 PLUS every network endpoint on the system
+
+   * The -a option changes this to AND. A line is shown only if it matches
+     ALL of them:
+
+        lsof -a -p 1234 -i       only PID 1234's network endpoints
+
+   * Exclusions (anything with ^) are always applied, with or without -a.
+
+   * The -d filter and the -s state filter are always applied as filters
+     (AND), with or without -a.
+
+
+-------------------------------------------------------------------------------
+ 9. OUTPUT FORMAT
+-------------------------------------------------------------------------------
+
+Sample (illustrative):
+
+COMMAND   PID USER    FD TYPE     DEVICE SIZE/OFF       NODE NAME
+notepad  4812 rob    cwd  DIR 0x6a2f1c03          1125899907 C:\Users\rob
+notepad  4812 rob    txt  REG 0x6a2f1c03   360448 2814749767 C:\Windows\...
+notepad  4812 rob    mem  REG 0x6a2f1c03  2179032 2814749769 C:\Windows\...
+notepad  4812 rob    44r  REG 0x6a2f1c03     1830  562949954 C:\Users\rob\...
+svchost  1104 SYSTEM sock IPv4                0t0        TCP *:135 (LISTEN)
+
+COLUMNS
+
+   COMMAND    Process name, without ".exe". Truncated to 15 characters
+              unless +c is used.
+
+   PID        Process ID.
+
+   PPID       Parent process ID. Only shown with -R.
+
+   USER       Account the process runs as (SID with -l).
+
+   FD         What kind of entry this is:
+                 cwd    current working directory
+                 txt    the program's .EXE file
+                 mem    a loaded DLL or other module
+                 sock   a TCP or UDP endpoint
+                 hex    an open handle, as its handle value in hex,
+                        followed by the access mode:
+                           r   read
+                           w   write
+                           u   read and write
+                           (none) attributes or synchronize only
+
+   TYPE       REG       regular file
+              DIR       directory (folder)
+              CHR       character device (console, NUL, ...)
+              FIFO      named or anonymous pipe
+              BLK       a raw volume (e.g. C: opened as a device)
+              IPv4      IPv4 socket
+              IPv6      IPv6 socket
+              unknown   anything else
+
+   DEVICE     Volume serial number of the drive the file is on, in hex.
+
+   SIZE/OFF   File size in bytes. With -o, the column is OFFSET and shows
+              the current file position as 0t<decimal>. Sockets show 0t0.
+
+   NODE       NTFS file index -- the Windows equivalent of a Unix inode.
+              Two lines with the same DEVICE and NODE are the same file,
+              even if the names differ (hard links). Sockets show TCP or
+              UDP here.
+
+   NAME       Full path of the file or folder; \\.\pipe\name for pipes;
+              \\server\share\... for network files; \Device\... for
+              devices that have no drive letter.
+
+              For sockets:
+                 local->remote (STATE)       TCP connection
+                 *:port (LISTEN)             listening TCP port
+                 *:port                      UDP port
+              "*" means any address. IPv6 addresses are shown in brackets.
+
+Lines are sorted by PID, then cwd, txt, mem, handles, and sockets.
+
+
+-------------------------------------------------------------------------------
+ 10. FIELD OUTPUT (-F)
+-------------------------------------------------------------------------------
+
+-F prints one field per line, each starting with an identifying character.
+This is easy to parse from a batch file, PowerShell, Perl, Python, etc.
+
+   -F            all fields
+   -Fpcn         only the fields named (p, c and n here)
+
+Process fields (printed once, when the PID changes):
+
+   p   process ID                 (always printed)
+   c   command name
+   u   user SID
+   L   user (login) name
+   R   parent process ID
+
+File fields (printed for each entry):
+
+   f   FD                         (always printed)
+   a   access mode (r, w, u)
+   t   type
+   D   device (volume serial)
+   s   size
+   o   offset (only with -o)
+   i   node (file index)
+   P   protocol (TCP / UDP)
+   T   TCP state, as  TST=<state>
+   n   name
+
+Example:   lsof -Fpcn -p 4812
+
+   p4812
+   cnotepad
+   fcwd
+   nC:\Users\rob
+   ftxt
+   nC:\Windows\System32\notepad.exe
+   ...
+
+
+-------------------------------------------------------------------------------
+ 11. EXAMPLES
+-------------------------------------------------------------------------------
+
+ Find what has a file locked:
+
+   lsof C:\data\customers.dbf
+
+ Find everything open under a folder before deleting it:
+
+   lsof +D C:\projects\oldsite
+
+ Show all listening TCP ports, numerically:
+
+   lsof -nP -iTCP -sTCP:LISTEN
+
+ Who is using port 25 (SMTP)?
+
+   lsof -i :25
+   lsof -i :smtp
+
+ All established connections, without DNS lookups:
+
+   lsof -n -i -sTCP:ESTABLISHED
+
+ Network connections of Chrome only:
+
+   lsof -a -c chrome -i
+
+ Everything process 1234 has open, except DLLs:
+
+   lsof -p 1234 -d ^mem
+
+ Everything open by user "rob", except network:
+
+   lsof -u rob -d ^sock
+
+ Watch connections to a server every 5 seconds:
+
+   lsof -n -r 5 -i @10.0.0.5
+
+ Kill every process holding a file open (batch file -- use %%p):
+
+   for /f %p in ('lsof -t C:\locked.db') do taskkill /f /pid %p
+
+ Save a full snapshot to a file:
+
+   lsof -w > snapshot.txt
+
+
+-------------------------------------------------------------------------------
+ 12. EXIT CODES AND MESSAGES
+-------------------------------------------------------------------------------
+
+EXIT CODES
+
+   0    At least one line was listed.
+   1    Nothing matched, or an error occurred (bad option, etc.).
+
+So a batch file can test for an open file:
+
+   lsof -t C:\data\file.dat > nul
+   if errorlevel 1 echo Not in use.
+
+MESSAGES (written to the error output, STDERR)
+
+   lsof: WARNING: not running elevated; ...
+        You are not in an Administrator prompt. Only your own processes
+        are listed.
+
+   lsof: WARNING: n handle(s) skipped - name query blocked ...
+        Some handles could not be queried in time (section 14). Usually
+        harmless; raise the limit with -S if needed.
+
+   lsof: status error on <name>: No such file or directory
+        A file named on the command line does not exist. The search
+        still runs.
+
+   lsof: unknown option: <x>
+   lsof: missing argument for <x>
+   lsof: invalid -i specification: <x>
+   lsof: unknown service name in -i specification: <x>
+   lsof: unknown host in -i specification: <x>
+        Command line errors. Check the syntax with lsof -h.
+
+
+-------------------------------------------------------------------------------
+ 13. DIFFERENCES FROM UNIX LSOF
+-------------------------------------------------------------------------------
+
+   * The FD column shows Windows handle values in hex (e.g. 1A4u) rather
+     than small decimal file descriptor numbers.
+
+   * Sockets show "sock" in the FD column. Windows does not link its TCP
+     and UDP tables to individual handles.
+
+   * DEVICE is the volume serial number; NODE is the NTFS file index.
+
+   * -d is always a filter (AND), which is how it is almost always used.
+
+   * -S takes milliseconds, not seconds.
+
+   * -u matches Windows account names or SIDs, not numeric UIDs; -l shows
+     SIDs.
+
+   * Not implemented: -b, -g, -K, -L, -N, -T, -U, -x, +f/-f, +L, +r, +m,
+     and the -F field 0 (NUL terminator).
+
+
+-------------------------------------------------------------------------------
+ 14. TECHNICAL NOTES
+-------------------------------------------------------------------------------
+
+HOW IT FINDS OPEN FILES
+
+LSOF reads the system-wide handle table with NtQuerySystemInformation
+(SystemExtendedHandleInformation). To find which entries are files, it
+opens a file of its own and finds that handle in the table, which gives
+the "File" object type number for this version of Windows.
+
+Each file handle is copied into LSOF's own process with DuplicateHandle
+and examined with GetFileType, GetFileInformationByHandle and
+GetFinalPathNameByHandle. Pipes and devices are named with NtQueryObject,
+and NT device paths (\Device\HarddiskVolume3\...) are converted back to
+drive letters.
+
+THE HANDLE TIMEOUT (-S)
+
+Asking Windows for the name of a pipe that has an I/O operation waiting
+can block forever -- the well-known problem that hangs many "handle"
+tools. LSOF does every lookup on a worker thread with a time limit. If a
+lookup does not finish in time, that handle is skipped, the stuck worker
+is abandoned, and a new one carries on. The count of skipped handles is
+reported at the end.
+
+CURRENT DIRECTORY (cwd)
+
+Read from the process's PEB (Process Environment Block), in
+RTL_USER_PROCESS_PARAMETERS.CurrentDirectory. Both 64-bit and 32-bit
+(WOW64) processes are supported.
+
+PROGRAM AND MODULES (txt, mem)
+
+QueryFullProcessImageName and EnumProcessModulesEx.
+
+NETWORK
+
+GetExtendedTcpTable and GetExtendedUdpTable, for IPv4 and IPv6, with the
+owning process ID. Service names come from the Windows services file,
+%SystemRoot%\System32\drivers\etc\services. Host names are looked up with
+reverse DNS (up to 3/4 second each, cached); use -n to skip this.
+
+PRIVILEGES
+
+When run elevated, LSOF enables SeDebugPrivilege so it can open services
+and processes owned by other users. A few kernel-protected processes
+(csrss, smss, some anti-malware services) still refuse access; their
+network endpoints are listed but their files are not.
+
+
+-------------------------------------------------------------------------------
+ 15. TROUBLESHOOTING
+-------------------------------------------------------------------------------
+
+ "Only my own processes are listed."
+     Run from an Administrator command prompt.
+
+ "It takes a long time."
+     Most of the time is spent on reverse DNS. Use -n (and -P). Narrowing
+     the search with -p, -c or -a also helps a lot, because LSOF then
+     skips processes that cannot match.
+
+ "A file I know is open does not show up."
+     - Check the path is spelled in full; LSOF matches the whole name.
+       Use +D on the folder to see everything nearby.
+     - Memory-mapped files without an open handle appear only as mem
+       entries if they were loaded as a module.
+     - The process may be protected (section 14).
+
+ "You must install or update .NET to run this application."
+     Install the .NET 8 Runtime from Microsoft, or use the self-contained
+     build (build.bat self).
+
+ "Lots of 'handles skipped' warnings."
+     Raise the timeout:  lsof -S 1000 ...   or hide them with -w.
+
+
+-------------------------------------------------------------------------------
+ 16. FILES IN THIS PACKAGE
+-------------------------------------------------------------------------------
+
+   LSOF.EXE        The program (when distributed pre-built)
+   LSOF.DOC        This documentation
+   FILE_ID.DIZ     BBS / archive description
+   README.md       Short readme for GitHub and similar sites
+   build.bat       Build script
+   lsof.csproj     .NET project file
+   Program.cs      Main program, collection and output
+   Options.cs      Command-line parsing and selection rules
+   Handles.cs      System handle table and handle inspection
+   Processes.cs    Process list, users, cwd, program and modules
+   Network.cs      TCP/UDP tables, service names, -i parsing
+   Native.cs       Windows API declarations
+
+
+-------------------------------------------------------------------------------
+ 17. REVISION HISTORY
+-------------------------------------------------------------------------------
+
+   1.0.0   2026-10-22   First release.
+
+
+-------------------------------------------------------------------------------
+ 18. AUTHOR
+-------------------------------------------------------------------------------
+
+   LSOF for Windows is a free utility from Lone Wolfe Software.
+
+   Robert Wolfe
+   Lone Wolfe Software
+   E-mail: rwolfe@twc.com
+
+   Unix and the original lsof are the work of their respective authors;
+   this program is an independent Windows implementation and shares no
+   code with them.
+
+   (C)opyright 2026 by Robert Wolfe & Lone Wolfe Software.
+
+===============================================================================
+                                End of LSOF.DOC
+===============================================================================

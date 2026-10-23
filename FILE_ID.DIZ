@@ -1,0 +1,10 @@
+LSOF for Windows v1.0.0  [Win 10/11 x64]
+  Free utility from Lone Wolfe Software
+---------------------------------------------
+Windows port of the Unix "lsof" command.
+Lists files, folders, pipes, devices, DLLs
+and TCP/UDP ports each process has open.
+Who has my file locked? Who owns port 80?
+Supports -i -p -c -u -a -t -F +d +D & more.
+C# / .NET 8. Source and docs included.
+(C)2026 Robert Wolfe <rwolfe@twc.com>
