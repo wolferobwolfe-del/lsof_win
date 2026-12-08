@@ -3,8 +3,6 @@
 A C# (.NET 8) work-alike of the Unix `lsof` command: lists the files, directories,
 pipes, devices, loaded modules and TCP/UDP endpoints that each Windows process has open.
 
-(C)opyright 2026 by Robert Wolfe & Lone Wolfe Software.
-
 ## Build
 
 Requires the .NET 8 SDK.
